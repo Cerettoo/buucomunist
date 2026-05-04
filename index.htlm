@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Street Fight 2040: Tommaso & Dario</title>
+    <style>
+        body {
+            background: #000;
+            color: #0f0;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+        canvas {
+            border: 4px solid #555;
+            image-rendering: pixelated; /* Effetto Retro */
+            background: #111;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+        }
+        .ui {
+            width: 800px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .health-bar {
+            width: 300px;
+            height: 20px;
+            background: #444;
+            border: 2px solid #fff;
+        }
+        #player-health, #enemy-health {
+            height: 100%;
+            background: #f00;
+            width: 100%;
+            transition: width 0.2s;
+        }
+        #level-info {
+            position: absolute;
+            top: 20px;
+            font-size: 24px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="level-info">Livello 1: Periferia 2040</div>
+    
+    <div class="ui">
+        <div>
+            <span>EREO: Tommaso/Dario</span>
+            <div class="health-bar"><div id="player-health"></div></div>
+        </div>
+        <div style="text-align: right;">
+            <span id="enemy-name">Antagonista</span>
+            <div class="health-bar"><div id="enemy-health"></div></div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+    <div style="margin-top: 15px; font-size: 0.8em;">
+        [Frecce] Muovi | [Spazio] Attacca | [Z] Cambia Personaggio
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Stato del gioco
+    let currentLevel = 1;
+    let gameOver = false;
+    const players = [
+        { name: "Tommaso", color: "#3498db", x: 100, y: 300, hp: 100, width: 40, height: 80 },
+        { name: "Dario", color: "#f1c40f", x: 100, y: 300, hp: 100, width: 40, height: 80 }
+    ];
+    let activePlayer = 0;
+
+    const enemies = [
+        { name: "Ribelle Capelli Blu", hp: 60, color: "#e74c3c", shirt: "Che" },
+        { name: "Punk 2040", hp: 80, color: "#9b59b6", shirt: "Strappata" },
+        { name: "Antagonista Liv.3", hp: 100, color: "#e67e22", shirt: "Che" },
+        { name: "Elite Guard", hp: 120, color: "#1abc9c", shirt: "Strappata" },
+        { name: "THOMAS IL COMUNISTA", hp: 200, color: "#ff0000", shirt: "BOSS" }
+    ];
+
+    let currentEnemy = JSON.parse(JSON.stringify(enemies[0]));
+    currentEnemy.x = 600;
+    currentEnemy.y = 300;
+    currentEnemy.width = 45;
+    currentEnemy.height = 85;
+
+    const keys = {};
+
+    // Input
+    window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if(e.code === 'Space') attack();
+        if(e.code === 'KeyZ') activePlayer = activePlayer === 0 ? 1 : 0;
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    function attack() {
+        let p = players[activePlayer];
+        // Collisione semplice
+        if (Math.abs(p.x - currentEnemy.x) < 60) {
+            currentEnemy.hp -= 10;
+            updateUI();
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('player-health').style.width = players[activePlayer].hp + "%";
+        document.getElementById('enemy-health').style.width = (currentEnemy.hp / enemies[currentLevel-1].hp * 100) + "%";
+        document.getElementById('enemy-name').innerText = currentEnemy.name;
+        document.getElementById('level-info').innerText = `Livello ${currentLevel}: ${currentLevel === 5 ? 'Scontro Finale' : 'Strade del 2040'}`;
+    }
+
+    function drawPixelGuy(x, y, color, isEnemy, shirtType) {
+        // Corpo (Pixellato low poly)
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, 40, 80); 
+        
+        // Testa
+        ctx.fillStyle = "#ffdbac";
+        ctx.fillRect(x + 5, y - 25, 30, 30);
+        
+        // Capelli (Colorati per i nemici)
+        if(isEnemy) {
+            ctx.fillStyle = currentLevel % 2 === 0 ? "#ff00ff" : "#00ffff";
+            if(currentLevel === 5) ctx.fillStyle = "#000"; // Boss
+            ctx.fillRect(x + 5, y - 30, 30, 10);
+        }
+
+        // Maglietta dettagli
+        ctx.fillStyle = "#fff";
+        ctx.font = "10px Arial";
+        if(shirtType === "Che") ctx.fillText("☭", x + 15, y + 30);
+        if(shirtType === "Strappata") {
+            ctx.clearRect(x + 5, y + 40, 10, 5);
+            ctx.clearRect(x + 25, y + 20, 8, 5);
+        }
+    }
+
+    function update() {
+        if(gameOver) return;
+
+        let p = players[activePlayer];
+        if (keys['ArrowLeft'] && p.x > 0) p.x -= 5;
+        if (keys['ArrowRight'] && p.x < canvas.width - 40) p.x += 5;
+
+        // IA Nemica basica
+        if(currentEnemy.x > p.x + 50) currentEnemy.x -= 2;
+        else if(currentEnemy.x < p.x - 50) currentEnemy.x += 2;
+        else {
+            // Nemico attacca casualmente
+            if(Math.random() < 0.05) p.hp -= 1;
+        }
+
+        // Controllo vittoria livello
+        if (currentEnemy.hp <= 0) {
+            if (currentLevel < 5) {
+                currentLevel++;
+                currentEnemy = JSON.parse(JSON.stringify(enemies[currentLevel-1]));
+                currentEnemy.x = 600;
+                currentEnemy.y = 300;
+                currentEnemy.width = 45;
+                currentEnemy.height = 85;
+                p.x = 100; // Reset posizione
+                alert("Livello Completato! Prossimo avversario: " + currentEnemy.name);
+            } else {
+                alert("HAI SCONFITTO THOMAS IL COMUNISTA! IL 2040 È SALVO.");
+                gameOver = true;
+            }
+        }
+
+        if(p.hp <= 0) {
+            alert("Game Over!");
+            location.reload();
+        }
+        
+        updateUI();
+    }
+
+    function draw() {
+        // Sfondo Cyberpunk
+        ctx.fillStyle = "#111";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        // Griglia prospettica (pavimento)
+        ctx.strokeStyle = "#333";
+        for(let i=0; i<canvas.width; i+=40) {
+            ctx.beginPath();
+            ctx.moveTo(i, 350);
+            ctx.lineTo(i, 400);
+            ctx.stroke();
+        }
+
+        drawPixelGuy(players[activePlayer].x, players[activePlayer].y, players[activePlayer].color, false, "");
+        drawPixelGuy(currentEnemy.x, currentEnemy.y, currentEnemy.color, true, currentEnemy.shirt);
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+</script>
+</body>
+</html>
